@@ -35,19 +35,44 @@ export class ManualRetryHandler {
     entry: RedisStreamEntry,
     error: Error,
   ): Promise<void> {
-    const currentAttempt = Number(entry.values.retryCount ?? '0') + 1;
+    const nextAttempt = this.calculateNextAttempt(entry);
 
-    if (currentAttempt >= MANUAL_RETRY_MAX_ATTEMPTS) {
-      this.logger.error(
-        `[MANUAL][최종실패] Entry ${entry.id} failed after ${currentAttempt} attempts`,
-        error,
-      );
-      await this.acknowledge(entry);
+    if (this.reachedMaxAttempts(nextAttempt)) {
+      await this.handleFinalFailure(entry, nextAttempt, error);
       return;
     }
 
+    await this.requeue(entry, nextAttempt, error);
+    await this.acknowledge(entry);
+  }
+
+  private calculateNextAttempt(entry: RedisStreamEntry): number {
+    return Number(entry.values.retryCount ?? '0') + 1;
+  }
+
+  private reachedMaxAttempts(attempt: number): boolean {
+    return attempt >= MANUAL_RETRY_MAX_ATTEMPTS;
+  }
+
+  private async handleFinalFailure(
+    entry: RedisStreamEntry,
+    attempt: number,
+    error: Error,
+  ): Promise<void> {
+    this.logger.error(
+      `[MANUAL][최종실패] Entry ${entry.id} failed after ${attempt} attempts`,
+      error,
+    );
+    await this.acknowledge(entry);
+  }
+
+  private async requeue(
+    entry: RedisStreamEntry,
+    attempt: number,
+    error: Error,
+  ): Promise<void> {
     this.logger.warn(
-      `[MANUAL] Entry ${entry.id} failed (attempt ${currentAttempt}), re-enqueueing`,
+      `[MANUAL] Entry ${entry.id} failed (attempt ${attempt}), re-enqueueing`,
       error,
     );
 
@@ -57,13 +82,8 @@ export class ManualRetryHandler {
       payload: this.extractPayload(entry),
     };
 
-    const serialized = this.payloadSerializer.serialize(
-      payload,
-      currentAttempt,
-    );
-
+    const serialized = this.payloadSerializer.serialize(payload, attempt);
     await this.redisStreams.addEntry(MANUAL_RETRY_STREAM_KEY, serialized);
-    await this.acknowledge(entry);
   }
 
   private async acknowledge(entry: RedisStreamEntry): Promise<void> {
