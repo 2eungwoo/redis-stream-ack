@@ -9,10 +9,10 @@ import {
 } from './auto-retry.constants';
 import { RedisStreamService } from '../../redis/redis-stream.service';
 import { AutoRetryHandler } from './auto-retry.handler';
-import { StreamConsumerBase } from '../common/stream-consumer.base';
+import { BaseStreamConsumer } from '../common/base-stream-consumer';
 
 @Injectable()
-export class AutoRetryConsumer extends StreamConsumerBase {
+export class AutoRetryConsumer extends BaseStreamConsumer {
   constructor(
     redisStreams: RedisStreamService,
     private readonly handler: AutoRetryHandler,

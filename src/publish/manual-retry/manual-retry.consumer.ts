@@ -8,10 +8,10 @@ import {
   MANUAL_RETRY_STREAM_KEY,
 } from './manual-retry.constants';
 import { ManualRetryHandler } from './manual-retry.handler';
-import { StreamConsumerBase } from '../common/stream-consumer.base';
+import { BaseStreamConsumer } from '../common/base-stream-consumer';
 
 @Injectable()
-export class ManualRetryConsumer extends StreamConsumerBase {
+export class ManualRetryConsumer extends BaseStreamConsumer {
   constructor(
     redisStreams: RedisStreamService,
     private readonly handler: ManualRetryHandler,

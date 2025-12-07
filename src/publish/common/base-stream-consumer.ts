@@ -8,7 +8,7 @@ export interface StreamConsumerConfig {
   pollIntervalMs: number;
 }
 
-export abstract class StreamConsumerBase
+export abstract class BaseStreamConsumer
   implements OnModuleInit, OnModuleDestroy
 {
   protected consumerName!: string;
