@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisStreamEntry } from '../../redis/redis-stream.types';
-import { AutoRetryBusinessService } from './auto-retry.business';
+import { PublishBusinessService } from '../common/publish-business.service';
 
 @Injectable()
 export class AutoRetryProcessor {
   private readonly logger = new Logger(AutoRetryProcessor.name);
 
-  constructor(private readonly business: AutoRetryBusinessService) {}
+  constructor(private readonly business: PublishBusinessService) {}
 
   async process(entry: RedisStreamEntry): Promise<void> {
     const rawValue = entry.values.value;

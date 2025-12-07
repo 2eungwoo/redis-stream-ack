@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
-export class AutoRetryBusinessService {
+export class PublishBusinessService {
   computeNextValue(current: number): number {
     const incremented = current + 1;
 

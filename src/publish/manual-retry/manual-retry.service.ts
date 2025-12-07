@@ -10,7 +10,7 @@ import {
   ManualRetryPublishRequest,
   ManualRetryPublishResult,
 } from './manual-retry.types';
-import { AutoRetryBusinessService } from '../auto-retry/auto-retry.business';
+import { PublishBusinessService } from '../common/publish-business.service';
 
 @Injectable()
 export class ManualRetryService {
@@ -18,7 +18,7 @@ export class ManualRetryService {
     private readonly redisStreams: RedisStreamService,
     private readonly validator: ManualRetryValidator,
     private readonly payloadSerializer: PublishPayloadSerializer,
-    private readonly business: AutoRetryBusinessService,
+    private readonly business: PublishBusinessService,
   ) {}
 
   async publish(

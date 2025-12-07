@@ -10,7 +10,7 @@ import {
 import { AutoRetryValidator } from './auto-retry.validator';
 import { RedisStreamService } from '../../redis/redis-stream.service';
 import { PublishPayloadSerializer } from '../common/publish-payload.serializer';
-import { AutoRetryBusinessService } from './auto-retry.business';
+import { PublishBusinessService } from '../common/publish-business.service';
 
 @Injectable()
 export class AutoRetryService {
@@ -18,7 +18,7 @@ export class AutoRetryService {
     private readonly redisStreams: RedisStreamService,
     private readonly validator: AutoRetryValidator,
     private readonly payloadSerializer: PublishPayloadSerializer,
-    private readonly business: AutoRetryBusinessService,
+    private readonly business: PublishBusinessService,
   ) {}
 
   async publish(request: AutoRetryPublishRequest): Promise<AutoRetryPublishResult> {
