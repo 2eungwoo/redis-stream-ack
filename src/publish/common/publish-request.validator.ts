@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AutoRetryPublishRequest } from './auto-retry.types';
+import { PublishMessageRequest } from './publish.types';
 
 @Injectable()
-export class AutoRetryValidator {
-  validate(request: AutoRetryPublishRequest): void {
+export class PublishRequestValidator {
+  validate(request: PublishMessageRequest): void {
     if (!request || typeof request !== 'object') {
       throw new BadRequestException('Request body is required');
     }

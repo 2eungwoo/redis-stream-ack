@@ -57,7 +57,7 @@ export class ManualRetryHandler {
       payload: this.extractPayload(entry),
     };
 
-    const serialized = this.payloadSerializer.serializeAutoRetry(
+    const serialized = this.payloadSerializer.serialize(
       payload,
       currentAttempt,
     );

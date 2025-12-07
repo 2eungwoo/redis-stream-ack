@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { AutoRetryPublishRequest } from '../auto-retry/auto-retry.types';
+import { PublishMessageRequest } from './publish.types';
 
 @Injectable()
 export class PublishPayloadSerializer {
-  serializeAutoRetry(request: AutoRetryPublishRequest, retryCount = 0): string[] {
+  serialize(request: PublishMessageRequest, retryCount = 0): string[] {
     const entries: string[] = [
       'jobId',
       request.jobId,
@@ -24,3 +24,5 @@ export class PublishPayloadSerializer {
     return entries;
   }
 }
+
+export type { PublishMessageRequest };

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { RedisStreamService } from '../../redis/redis-stream.service';
 import { PublishPayloadSerializer } from '../common/publish-payload.serializer';
-import { ManualRetryValidator } from './manual-retry.validator';
 import {
   MANUAL_RETRY_CONSUMER_GROUP,
   MANUAL_RETRY_STREAM_KEY,
@@ -11,52 +10,26 @@ import {
   ManualRetryPublishResult,
 } from './manual-retry.types';
 import { PublishBusinessService } from '../common/publish-business.service';
+import { BasePublishService } from '../common/base-publish.service';
+import { PublishRequestValidator } from '../common/publish-request.validator';
 
 @Injectable()
-export class ManualRetryService {
+export class ManualRetryService extends BasePublishService {
+  protected readonly streamKey = MANUAL_RETRY_STREAM_KEY;
+  protected readonly consumerGroup = MANUAL_RETRY_CONSUMER_GROUP;
+
   constructor(
-    private readonly redisStreams: RedisStreamService,
-    private readonly validator: ManualRetryValidator,
-    private readonly payloadSerializer: PublishPayloadSerializer,
-    private readonly business: PublishBusinessService,
-  ) {}
+    redisStreams: RedisStreamService,
+    serializer: PublishPayloadSerializer,
+    business: PublishBusinessService,
+    validator: PublishRequestValidator,
+  ) {
+    super(redisStreams, serializer, business, validator);
+  }
 
   async publish(
     request: ManualRetryPublishRequest,
   ): Promise<ManualRetryPublishResult> {
-    this.validator.validate(request);
-    await this.redisStreams.ensureConsumerGroup(
-      MANUAL_RETRY_STREAM_KEY,
-      MANUAL_RETRY_CONSUMER_GROUP,
-    );
-
-    const serialized = this.payloadSerializer.serializeAutoRetry(request);
-    const entryId = await this.redisStreams.addEntry(
-      MANUAL_RETRY_STREAM_KEY,
-      serialized,
-    );
-
-    const processedValue = this.computeNextValue(request);
-    return { entryId, processedValue };
-  }
-
-  private computeNextValue(
-    request: ManualRetryPublishRequest,
-  ): number | undefined {
-    const rawValue = request.payload.value;
-    if (rawValue === undefined || rawValue === null) {
-      return undefined;
-    }
-
-    const numericValue = Number(rawValue);
-    if (Number.isNaN(numericValue)) {
-      return undefined;
-    }
-
-    try {
-      return this.business.computeNextValue(numericValue);
-    } catch {
-      return undefined;
-    }
+    return super.publish(request);
   }
 }

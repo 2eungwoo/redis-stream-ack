@@ -1,10 +1,7 @@
-export interface ManualRetryPublishRequest {
-  jobId: string;
-  payload: Record<string, string | number | boolean>;
-  source?: string;
-}
+import {
+  PublishMessageRequest,
+  PublishMessageResult,
+} from '../common/publish.types';
 
-export interface ManualRetryPublishResult {
-  entryId: string;
-  processedValue?: number;
-}
+export type ManualRetryPublishRequest = PublishMessageRequest;
+export type ManualRetryPublishResult = PublishMessageResult;
