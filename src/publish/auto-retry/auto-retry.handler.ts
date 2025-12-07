@@ -29,31 +29,46 @@ export class AutoRetryHandler {
   }
 
   private async handleFailure(entry: RedisStreamEntry): Promise<void> {
-    const pendingInfo = await this.redisStreams.getPendingEntry(
-      AUTO_RETRY_STREAM_KEY,
-      AUTO_RETRY_CONSUMER_GROUP,
-      entry.id,
-    );
-    const deliveries = pendingInfo?.deliveries ?? 0;
+    const deliveries = await this.fetchDeliveryCount(entry.id);
 
-    if (deliveries >= AUTO_RETRY_MAX_ATTEMPTS) {
-      this.logger.warn(
-        `[AUTO] Maximum retry attempts reached for entry ${entry.id}, dropping`,
-      );
-      this.logger.error(
-        `[AUTO][최종실패] Entry ${entry.id} failed after ${deliveries} attempts`,
-      );
-      await this.redisStreams.acknowledge(
-        AUTO_RETRY_STREAM_KEY,
-        AUTO_RETRY_CONSUMER_GROUP,
-        entry.id,
-      );
+    if (this.reachedMaxAttempts(deliveries)) {
+      await this.handleFinalFailure(entry, deliveries);
       return;
     }
 
     this.logger.warn(
       `[AUTO] Entry ${entry.id} processing failed, will retry (delivery #${deliveries})`,
     );
-    // Leave entry unacked so it remains in Pending list for Redis-driven retry.
+    // PEL에 남은거 메모리 사용량 보기위해서 별도 처리 안했음
+  }
+
+  private async fetchDeliveryCount(entryId: string): Promise<number> {
+    const pendingInfo = await this.redisStreams.getPendingEntry(
+      AUTO_RETRY_STREAM_KEY,
+      AUTO_RETRY_CONSUMER_GROUP,
+      entryId,
+    );
+    return pendingInfo?.deliveries ?? 0;
+  }
+
+  private reachedMaxAttempts(deliveries: number): boolean {
+    return deliveries >= AUTO_RETRY_MAX_ATTEMPTS;
+  }
+
+  private async handleFinalFailure(
+    entry: RedisStreamEntry,
+    deliveries: number,
+  ): Promise<void> {
+    this.logger.warn(
+      `[AUTO] Maximum retry attempts reached for entry ${entry.id}, dropping`,
+    );
+    this.logger.error(
+      `[AUTO][최종실패] Entry ${entry.id} failed after ${deliveries} attempts`,
+    );
+    await this.redisStreams.acknowledge(
+      AUTO_RETRY_STREAM_KEY,
+      AUTO_RETRY_CONSUMER_GROUP,
+      entry.id,
+    );
   }
 }
