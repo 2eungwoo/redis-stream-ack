@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { PublishModule } from './publish/publish.module';
 import { RedisModule } from './redis/redis.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { RedisModule } from './redis/redis.module';
       }),
     }),
     RedisModule,
+    PublishModule,
   ],
   controllers: [AppController],
   providers: [AppService],
