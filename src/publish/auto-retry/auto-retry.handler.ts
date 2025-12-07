@@ -19,7 +19,7 @@ export class AutoRetryHandler {
 
   async handle(entry: RedisStreamEntry): Promise<void> {
     const jobId = entry.values.jobId ?? entry.id;
-    this.logger.log(`Processing auto-retry job ${jobId}`);
+    this.logger.log(`[AUTO] Processing job ${jobId}`);
     try {
       await this.processor.process(entry);
     } catch (error) {
@@ -38,10 +38,10 @@ export class AutoRetryHandler {
 
     if (deliveries >= AUTO_RETRY_MAX_ATTEMPTS) {
       this.logger.warn(
-        `Maximum retry attempts reached for entry ${entry.id}, dropping`,
+        `[AUTO] Maximum retry attempts reached for entry ${entry.id}, dropping`,
       );
       this.logger.error(
-        `[최종실패] Entry ${entry.id} failed after ${deliveries} attempts`,
+        `[AUTO][최종실패] Entry ${entry.id} failed after ${deliveries} attempts`,
       );
       await this.redisStreams.acknowledge(
         AUTO_RETRY_STREAM_KEY,
@@ -52,7 +52,7 @@ export class AutoRetryHandler {
     }
 
     this.logger.warn(
-      `Entry ${entry.id} processing failed, will retry (delivery #${deliveries})`,
+      `[AUTO] Entry ${entry.id} processing failed, will retry (delivery #${deliveries})`,
     );
     // Leave entry unacked so it remains in Pending list for Redis-driven retry.
   }

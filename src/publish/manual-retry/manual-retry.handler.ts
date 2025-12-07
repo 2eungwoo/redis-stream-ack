@@ -22,7 +22,7 @@ export class ManualRetryHandler {
 
   async handle(entry: RedisStreamEntry): Promise<void> {
     const jobId = entry.values.jobId ?? entry.id;
-    this.logger.log(`Processing manual retry job ${jobId}`);
+    this.logger.log(`[MANUAL] Processing job ${jobId}`);
     try {
       await this.processor.process(entry);
       await this.acknowledge(entry);
@@ -39,7 +39,7 @@ export class ManualRetryHandler {
 
     if (currentAttempt >= MANUAL_RETRY_MAX_ATTEMPTS) {
       this.logger.error(
-        `[최종실패] Manual retry entry ${entry.id} failed after ${currentAttempt} attempts`,
+        `[MANUAL][최종실패] Entry ${entry.id} failed after ${currentAttempt} attempts`,
         error,
       );
       await this.acknowledge(entry);
@@ -47,7 +47,7 @@ export class ManualRetryHandler {
     }
 
     this.logger.warn(
-      `Manual retry entry ${entry.id} failed (attempt ${currentAttempt}), re-enqueueing`,
+      `[MANUAL] Entry ${entry.id} failed (attempt ${currentAttempt}), re-enqueueing`,
       error,
     );
 
