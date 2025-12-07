@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   AUTO_RETRY_BATCH_SIZE,
   AUTO_RETRY_CONSUMER_GROUP,
@@ -14,49 +9,27 @@ import {
 } from './auto-retry.constants';
 import { RedisStreamService } from '../../redis/redis-stream.service';
 import { AutoRetryHandler } from './auto-retry.handler';
+import { StreamConsumerBase } from '../common/stream-consumer.base';
 
 @Injectable()
-export class AutoRetryConsumer implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(AutoRetryConsumer.name);
-  private readonly consumerName = `${AUTO_RETRY_CONSUMER_PREFIX}-${process.pid}`;
-  private pollingTimer?: NodeJS.Timeout;
-  private running = false;
-
+export class AutoRetryConsumer extends StreamConsumerBase {
   constructor(
-    private readonly redisStreams: RedisStreamService,
+    redisStreams: RedisStreamService,
     private readonly handler: AutoRetryHandler,
-  ) {}
-
-  async onModuleInit(): Promise<void> {
-    await this.redisStreams.ensureConsumerGroup(
-      AUTO_RETRY_STREAM_KEY,
-      AUTO_RETRY_CONSUMER_GROUP,
+  ) {
+    super(
+      redisStreams,
+      {
+        streamKey: AUTO_RETRY_STREAM_KEY,
+        consumerGroup: AUTO_RETRY_CONSUMER_GROUP,
+        consumerPrefix: AUTO_RETRY_CONSUMER_PREFIX,
+        pollIntervalMs: AUTO_RETRY_POLL_INTERVAL_MS,
+      },
+      AutoRetryConsumer.name,
     );
-    this.running = true;
-    this.startPolling();
   }
 
-  async onModuleDestroy(): Promise<void> {
-    this.running = false;
-    if (this.pollingTimer) {
-      clearInterval(this.pollingTimer);
-    }
-  }
-
-  private startPolling(): void {
-    this.pollingTimer = setInterval(() => {
-      this.poll().catch((error) =>
-        this.logger.error('Auto-retry poll failed', error as Error),
-      );
-    }, AUTO_RETRY_POLL_INTERVAL_MS);
-    this.pollingTimer.unref?.();
-  }
-
-  private async poll(): Promise<void> {
-    if (!this.running) {
-      return;
-    }
-
+  protected async pollCycle(): Promise<void> {
     const newEntries = await this.redisStreams.readGroup(
       AUTO_RETRY_STREAM_KEY,
       AUTO_RETRY_CONSUMER_GROUP,
