@@ -6,7 +6,11 @@ import {
   AUTO_RETRY_CONSUMER_GROUP,
   AUTO_RETRY_STREAM_KEY,
   AUTO_RETRY_MAX_ATTEMPTS,
+  AUTO_RETRY_DLQ_STREAM_KEY,
 } from './auto-retry.constants';
+import { PublishPayloadSerializer } from '../common/publish-payload.serializer';
+import { PublishEntryMapper } from '../common/publish-entry.mapper';
+import { PublishMessageRequest } from '../common/publish.types';
 
 @Injectable()
 export class AutoRetryHandler {
@@ -15,6 +19,8 @@ export class AutoRetryHandler {
   constructor(
     private readonly processor: AutoRetryProcessor,
     private readonly redisStreams: RedisStreamService,
+    private readonly payloadSerializer: PublishPayloadSerializer,
+    private readonly entryMapper: PublishEntryMapper,
   ) {}
 
   async handle(entry: RedisStreamEntry): Promise<void> {
@@ -39,7 +45,6 @@ export class AutoRetryHandler {
     this.logger.warn(
       `[AUTO] Entry ${entry.id} processing failed, will retry (delivery #${deliveries})`,
     );
-    // PEL에 남은거 메모리 사용량 보기위해서 별도 처리 안했음
   }
 
   private async fetchDeliveryCount(entryId: string): Promise<number> {
@@ -65,10 +70,31 @@ export class AutoRetryHandler {
     this.logger.error(
       `[AUTO][최종실패] Entry ${entry.id} failed after ${deliveries} attempts`,
     );
+    await this.forwardToDlq(entry, deliveries);
     await this.redisStreams.acknowledge(
       AUTO_RETRY_STREAM_KEY,
       AUTO_RETRY_CONSUMER_GROUP,
       entry.id,
+    );
+  }
+
+  private async forwardToDlq(
+    entry: RedisStreamEntry,
+    deliveries: number,
+  ): Promise<void> {
+    const baseRequest = this.entryMapper.toRequest(entry);
+    const dlqRequest: PublishMessageRequest = {
+      ...baseRequest,
+      payload: {
+        ...baseRequest.payload,
+        status: 'FAILED',
+      },
+    };
+
+    const serialized = this.payloadSerializer.serialize(dlqRequest, deliveries);
+    await this.redisStreams.addEntry(AUTO_RETRY_DLQ_STREAM_KEY, serialized);
+    this.logger.error(
+      `[AUTO][DLQ] Forwarded entry ${entry.id} after ${deliveries} attempts`,
     );
   }
 }

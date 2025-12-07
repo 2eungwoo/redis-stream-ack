@@ -12,6 +12,7 @@ import { ManualRetryConsumer } from './manual-retry/manual-retry.consumer';
 import { ManualRetryHandler } from './manual-retry/manual-retry.handler';
 import { ManualRetryProcessor } from './manual-retry/manual-retry.processor';
 import { PublishRequestValidator } from './common/publish-request.validator';
+import { PublishEntryMapper } from './common/publish-entry.mapper';
 
 @Module({
   imports: [RedisModule],
@@ -24,6 +25,7 @@ import { PublishRequestValidator } from './common/publish-request.validator';
     PublishBusinessService,
     PublishPayloadSerializer,
     PublishRequestValidator,
+    PublishEntryMapper,
     ManualRetryService,
     ManualRetryConsumer,
     ManualRetryHandler,

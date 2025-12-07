@@ -6,9 +6,11 @@ import {
   MANUAL_RETRY_CONSUMER_GROUP,
   MANUAL_RETRY_STREAM_KEY,
   MANUAL_RETRY_MAX_ATTEMPTS,
+  MANUAL_RETRY_DLQ_STREAM_KEY,
 } from './manual-retry.constants';
 import { PublishPayloadSerializer } from '../common/publish-payload.serializer';
-import { ManualRetryPublishRequest } from './manual-retry.types';
+import { PublishEntryMapper } from '../common/publish-entry.mapper';
+import { PublishMessageRequest } from '../common/publish.types';
 
 @Injectable()
 export class ManualRetryHandler {
@@ -18,6 +20,7 @@ export class ManualRetryHandler {
     private readonly processor: ManualRetryProcessor,
     private readonly redisStreams: RedisStreamService,
     private readonly payloadSerializer: PublishPayloadSerializer,
+    private readonly entryMapper: PublishEntryMapper,
   ) {}
 
   async handle(entry: RedisStreamEntry): Promise<void> {
@@ -35,7 +38,7 @@ export class ManualRetryHandler {
     entry: RedisStreamEntry,
     error: Error,
   ): Promise<void> {
-    const nextAttempt = this.calculateNextAttempt(entry);
+    const nextAttempt = this.entryMapper.getRetryCount(entry) + 1;
 
     if (this.reachedMaxAttempts(nextAttempt)) {
       await this.handleFinalFailure(entry, nextAttempt, error);
@@ -44,10 +47,6 @@ export class ManualRetryHandler {
 
     await this.requeue(entry, nextAttempt, error);
     await this.acknowledge(entry);
-  }
-
-  private calculateNextAttempt(entry: RedisStreamEntry): number {
-    return Number(entry.values.retryCount ?? '0') + 1;
   }
 
   private reachedMaxAttempts(attempt: number): boolean {
@@ -63,6 +62,7 @@ export class ManualRetryHandler {
       `[MANUAL][최종실패] Entry ${entry.id} failed after ${attempt} attempts`,
       error,
     );
+    await this.forwardToDlq(entry, attempt, error);
     await this.acknowledge(entry);
   }
 
@@ -76,12 +76,7 @@ export class ManualRetryHandler {
       error,
     );
 
-    const payload: ManualRetryPublishRequest = {
-      jobId: entry.values.jobId ?? entry.id,
-      source: entry.values.source,
-      payload: this.extractPayload(entry),
-    };
-
+    const payload = this.entryMapper.toRequest(entry);
     const serialized = this.payloadSerializer.serialize(payload, attempt);
     await this.redisStreams.addEntry(MANUAL_RETRY_STREAM_KEY, serialized);
   }
@@ -94,16 +89,26 @@ export class ManualRetryHandler {
     );
   }
 
-  private extractPayload(entry: RedisStreamEntry): Record<string, string> {
-    const reserved = new Set(['jobId', 'source', 'retryCount', 'createdAt']);
-    const payload: Record<string, string> = {};
+  private async forwardToDlq(
+    entry: RedisStreamEntry,
+    attempt: number,
+    error: Error,
+  ): Promise<void> {
+    this.logger.error(
+      `[MANUAL][DLQ] Forwarding entry ${entry.id} after ${attempt} attempts`,
+      error,
+    );
 
-    for (const [key, value] of Object.entries(entry.values)) {
-      if (!reserved.has(key)) {
-        payload[key] = value;
-      }
-    }
+    const baseRequest = this.entryMapper.toRequest(entry);
+    const dlqRequest: PublishMessageRequest = {
+      ...baseRequest,
+      payload: {
+        ...baseRequest.payload,
+        status: 'FAILED',
+      },
+    };
 
-    return payload;
+    const serialized = this.payloadSerializer.serialize(dlqRequest, attempt);
+    await this.redisStreams.addEntry(MANUAL_RETRY_DLQ_STREAM_KEY, serialized);
   }
 }
