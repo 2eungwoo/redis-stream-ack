@@ -2,8 +2,8 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 export const options = {
-  vus: 1,
-  duration: '5s',
+  vus: 20,
+  duration: '1s',
   thresholds: {
     http_req_duration: ['p(95)<500'],
   },
@@ -16,12 +16,12 @@ export default function () {
     jobId: `job-${__ITER}-${Date.now()}`,
     source: 'k6',
     payload: {
-      value: 6,
+      value: 5,
       meta: 'load-test',
     },
   });
 
-  const res = http.post(`${BASE_URL}/publish/auto-retry`, payload, {
+  const res = http.post(`${BASE_URL}/publish/manual-retry`, payload, {
     headers: { 'Content-Type': 'application/json' },
   });
 
