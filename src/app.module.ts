@@ -3,7 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { PublishModule } from './publish/publish.module';
+import { AutoRetryModule } from './publish/auto-retry/auto-retry.module';
+import { ManualRetryModule } from './publish/manual-retry/manual-retry.module';
 import { RedisModule } from './redis/redis.module';
 
 @Module({
@@ -19,7 +20,8 @@ import { RedisModule } from './redis/redis.module';
       }),
     }),
     RedisModule,
-    PublishModule,
+    // AutoRetryModule,
+    ManualRetryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

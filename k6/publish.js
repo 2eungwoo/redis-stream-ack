@@ -16,7 +16,7 @@ export default function () {
     jobId: `job-${__ITER}-${Date.now()}`,
     source: 'k6',
     payload: {
-      value: 5,
+      value: 6,
       meta: 'load-test',
     },
   });
